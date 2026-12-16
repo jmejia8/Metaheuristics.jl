@@ -61,4 +61,27 @@ using Test
     for problem in [:constrained1]
         run_methods_cop(problem)
     end
+
+    @testset "MCCGA" begin
+        # minimize sum((x .- 1).^2) subject to sum(x) >= 7
+        f_calls = 0
+        f(x) = begin
+            f_calls += 1
+            (sum((x .- 1) .^ 2), [7 - sum(x)], [0.0])
+        end
+        bounds = boxconstraints(lb = -10ones(5), ub = 10ones(5))
+
+        res = optimize(f, bounds, MCCGA(options = Options(seed = 1)))
+        @test res.best_sol isa Metaheuristics.xfgh_indiv
+        @test Metaheuristics.is_feasible(res.best_sol)
+        @test f_calls == res.f_calls
+
+        # the local search also runs (and helps) on constrained problems
+        res_nols = optimize(
+            f,
+            bounds,
+            MCCGA(use_local_search = false, options = Options(seed = 1)),
+        )
+        @test minimum(res) < minimum(res_nols)
+    end
 end

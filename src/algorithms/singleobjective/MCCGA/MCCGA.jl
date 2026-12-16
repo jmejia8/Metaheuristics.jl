@@ -182,8 +182,16 @@ function update_state!(
     end
 end
 
+# Hooke & Jeeves only compares costs with `<`. For constrained problems the cost
+# is (sum of violations, f), which orders points the same way as `is_better`.
+_local_search_cost(x, fx::Real) = fx
+function _local_search_cost(x, fx)
+    sol = create_child(x, fx)
+    return (sol.sum_violations, fval(sol))
+end
+
 function final_stage!(
-        status::State{xf_indiv}, # unconstrained case
+        status,
         parameters::MCCGA,
         problem,
         information,
@@ -199,7 +207,7 @@ function final_stage!(
         return
     end
 
-    costfunction(x) = evaluate(x, problem)
+    costfunction(x) = _local_search_cost(x, evaluate(x, problem))
 
     probvector = parameters.probvector
     sampledvector = sample(probvector, options.rng)
@@ -215,7 +223,7 @@ function final_stage!(
 
     # save best solution found so far!
     bestpar = local_result["par"]
-    sol = create_child(bestpar, costfunction(bestpar))
+    sol = create_child(bestpar, evaluate(bestpar, problem))
 
     status.final_time = time()
     status.f_calls = problem.f_calls
